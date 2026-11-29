@@ -24,7 +24,10 @@ The documentation is organized into four distinct sections:
    - Package installation for modern .NET and .NET Framework.
    - First annotated model and basic read/write examples.
 
-2. **[Configuration & Generator Switches](./getting-started/configuration.md)**
+2. **[Usage Tour](./getting-started/usage-tour.md)**
+   - Streaming writes, columnar batches, parallel reads, row-group pruning, options and Arrow ingestion.
+
+3. **[Configuration & Generator Switches](./getting-started/configuration.md)**
    - Configuring `ParquetGeneratorFlatOnly` via MSBuild.
    - Flat-only schema enforcement and compiler output verification.
 

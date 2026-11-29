@@ -146,7 +146,7 @@ jobs:
       # generator is already built above; this builds a snippet project from the tagged blocks and
       # fails with the README line of any example that uses a removed or renamed member.
       - name: Verify README Examples Compile
-        run: dotnet run scripts/CheckReadme.cs
+        run: dotnet run scripts/CheckReadme.cs -- --readme README.md --readme PACKAGE_README.md --readme docs/getting-started/usage-tour.md
 
       # #259: accepted property kinds and nesting shapes are derived from the parser and backend
       # dials, then checked against the committed evidence map. A source change cannot silently

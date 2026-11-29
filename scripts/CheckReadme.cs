@@ -14,7 +14,7 @@ using CliWrap.Buffered;
 // -----------------------------------------------------------------------------
 // CheckReadme.cs
 //
-// Compiles the C# examples in README.md and PACKAGE_README.md against the generator, exactly as a
+// Compiles the C# examples in README.md and PACKAGE_README.md (and, in CI, the usage tour) against the generator, exactly as a
 // consumer references it (#596, doc 47 section 8: "README examples use only the stable surface").
 // A README that names a removed or renamed member fails the build with the README line number.
 //
