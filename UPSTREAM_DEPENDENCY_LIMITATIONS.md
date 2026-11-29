@@ -83,7 +83,7 @@ column and row group, and every write requires one. There is no caller-buffer eq
 v6 `ReadAsync<T>(DataField, Memory<T>)` / `WriteAsync<T>(DataField, ReadOnlyMemory<T>)`.
 
 Consequences for the classic backend, which reaches API parity with the modern backend under
-[docs/49](docs/49-LEGACY-PARITY-490.md) (#490):
+[the legacy support guide](docs/guides/legacy-support.md) (#490):
 
 - The generated API can match the modern backend, but allocation cannot. The ArrayPool and
   caller-buffer strategy does not carry over, so every column read allocates its own array.
