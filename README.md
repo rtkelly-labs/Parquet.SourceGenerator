@@ -189,7 +189,7 @@ shape Parquet.Net's `WriteAllPartsAsync` accepts without an intermediate buffer.
 schema this removes around 7% of end-to-end write time (the transpose it deletes); allocation is
 unchanged, since the row-oriented path's rentals come from a warm `ArrayPool`. Measured numbers, both
 GC modes, and the reasons the API is shaped this way are in
-[Memory and performance](docs/architecture/memory-and-performance.md#-6-direct-columnar-handoff--measured-issue-137).
+[Columnar batches](docs/architecture/columnar-batches.md#-1-direct-columnar-handoff--measured-issue-137).
 Models with struct, list or map members keep the row-oriented API only.
 
 ### 4. Reading Parquet Files (Sequential & Multi-Core Parallel) (Stable Core)

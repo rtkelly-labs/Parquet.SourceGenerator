@@ -101,6 +101,7 @@ The documentation is organized into four distinct sections:
 4. **[Memory Architecture & Buffer Management](./architecture/memory-and-performance.md)**
    - `ArrayPool.Shared` recycling, eager progressive buffer returns, and single-pass traversal.
    - Empirical analysis of branchless null extraction and SIMD vectorization.
+   - Direct columnar handoff, measured, and the one batch type for read and write: [Columnar Batches](./architecture/columnar-batches.md).
 
 5. **[Testing Strategy & Quality Machinery](./architecture/testing-strategy.md)**
    - Multi-tier testing pyramid: package consumption, Roslyn driver tests, property-based fuzzing, and corrupted-file assertions.
@@ -114,6 +115,7 @@ The documentation is organized into four distinct sections:
    - Exhaustive audit of all GitHub Actions workflows, branch protection rulesets, and aggregate `build` job wiring.
 
 8. **[Code Quality & Complexity Ratchets](./internals/code-quality-and-metrics.md)**
+   - The thresholds, where they came from and the ratchet policy: [Complexity Ratchets](./internals/complexity-ratchets.md).
    - Roslyn complexity gates (`CA1502`, `CA1505`, `CA1506`) and emitted code static analysis.
 
 9. **[Coverage Envelope Map](./internals/coverage-envelope.md)**
