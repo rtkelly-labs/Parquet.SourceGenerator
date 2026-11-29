@@ -21,7 +21,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- CA1502 / CA1505 / CA1506 thresholds. See docs/internals/code-quality-and-metrics.md. -->
+        <!-- CA1502 / CA1505 / CA1506 thresholds. See docs/internals/complexity-ratchets.md. -->
         <AdditionalFiles Include="..\..\CodeMetricsConfig.txt" />
         <AdditionalFiles Include="PublicAPI.Shipped.txt" />
         <AdditionalFiles Include="PublicAPI.Unshipped.txt" />

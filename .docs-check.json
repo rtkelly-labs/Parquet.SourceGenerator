@@ -1,0 +1,6 @@
+{
+  "ignore": [
+    "docs/api/LEDGER.md",
+    "docs/internals/coverage-envelope.md"
+  ]
+}

@@ -94,7 +94,7 @@
             ReferenceOutputAssembly="false"
             PrivateAssets="all"
         />
-        <!-- CA1502 / CA1505 / CA1506 thresholds. See docs/internals/code-quality-and-metrics.md. -->
+        <!-- CA1502 / CA1505 / CA1506 thresholds. See docs/internals/complexity-ratchets.md. -->
         <AdditionalFiles Include="..\..\CodeMetricsConfig.txt" />
         <!-- Release tracking for the PARQ diagnostics (RS2000 series, #593); the shipped boundary is the v0.0.x tags. -->
         <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />

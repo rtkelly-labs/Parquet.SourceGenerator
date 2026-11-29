@@ -38,7 +38,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 //      legitimate ONLY if it is on the allowlist with a reason. Mutual recursion
 //      across components is a design smell with no legitimate use here, so it has
 //      no allowlist kind.
-//   2. Fan-out: CA-fanout ratchet, thresholds only ever come down (docs/internals/code-quality-and-metrics.md policy).
+//   2. Fan-out: CA-fanout ratchet, thresholds only ever come down (docs/internals/complexity-ratchets.md policy).
 //   3. Layering: Emitter.Components.* must not call back into CodeEmitter /
 //      LegacyCodeEmitter — a hub that its own spokes call into is how a component
 //      silently stops being a component.
