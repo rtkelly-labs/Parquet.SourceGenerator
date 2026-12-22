@@ -11,8 +11,9 @@ If you discover a potential security vulnerability in **Parquet.SourceGenerator*
 privately rather than opening a public issue.
 
 ### How to Report
-- Use [GitHub Private Vulnerability Reporting](https://github.com/rtkelly13/Parquet.SourceGenerator/security/advisories/new)
-  on this repository.
+- Use [GitHub Private Vulnerability Reporting](https://github.com/rtkelly-labs/Parquet.SourceGenerator/security/advisories/new)
+  on this repository. If that form is unavailable, use the contact in the
+  [organization security policy](https://github.com/rtkelly-labs/.github/blob/main/SECURITY.md).
 - Include steps to reproduce, sample C# code, or a minimal reproduction repository if possible.
 
 ### What to Expect

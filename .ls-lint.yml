@@ -1,6 +1,6 @@
 # .ls-lint.yml
 # Estate-wide ban on shell (.sh, .bash, .zsh) and PowerShell (.ps1, .psm1) scripts.
-# Exceptions must be explicitly listed in the  section below.
+# Exceptions must be explicitly listed in the `ignore:` section below.
 
 ls:
   .sh: exists:0
