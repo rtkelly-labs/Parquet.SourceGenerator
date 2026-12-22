@@ -11,10 +11,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Removed
 
 - **.NET 8 and .NET 9 target frameworks.** `Parquet.SourceGenerator.Runtime` now ships
-  `netstandard2.0`, `netstandard2.1` and `net10.0`. Both runtimes leave support on 2026-11-10;
+  `netstandard2.0`, `netstandard2.1` and `net10.0`. Both runtimes left support on 2026-11-10;
   applications on them still work through the `netstandard2.1` build, without the vectorised
   column paths. CI builds and tests on .NET 10 (LTS), and runs the suite and a package consumer on
-  the .NET 11 runtime (STS). `net11.0` is added when .NET 11 is GA.
+  the .NET 11 runtime, which uses the `net10.0` build.
+
+### Fixed
+
+- **Decimals read wrong on .NET 11.** Parquet.Net decodes INT32- and INT64-backed decimals through
+  `(decimal)Math.Pow(10, -scale)`, which was exact only while the runtime rounded `double` to
+  `decimal` conversions to 15 significant digits. .NET 11 keeps the `double`'s value, so 19.99 read
+  back as 19.990000000000000416125467383, and an 18-digit value at scale 10 by 36 units of its own
+  scale. Generated readers now restore those columns exactly through
+  `ParquetDecimalScale` (a no-op before .NET 11); fixed-length decimals were already exact. The
+  values keep the column's scale, as on earlier runtimes.
 
 ## [0.1.0-alpha.1] - 2026-10-25
 

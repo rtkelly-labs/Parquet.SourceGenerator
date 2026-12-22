@@ -198,7 +198,7 @@ jobs:
       # newer JDKs refuse. Every SHA-256 is re-verified from the manifest before use, and all
       # tool dumps plus the source and corrupt files are uploaded when this gate fails.
       - name: Setup Java (Apache Parquet conformance tooling)
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '17'
@@ -780,16 +780,13 @@ jobs:
 
   # The package targets net10.0 (LTS); this job proves it on the next runtime, .NET 11 (STS). It
   # builds with RollForward=LatestMajor and runs the core suite and the package consumer on the
-  # newest installed runtime. Until .NET 11 is GA that is a release candidate, which
-  # DOTNET_ROLL_FORWARD_TO_PRERELEASE admits. EXPECTED_DOTNET_MAJOR is the positive control:
-  # RuntimeVersionTests and the consumer fail if the run stayed on .NET 10. When .NET 11 ships,
-  # add net11.0 to the package and drop the prerelease switch.
+  # newest installed runtime. EXPECTED_DOTNET_MAJOR is the positive control: RuntimeVersionTests
+  # and the consumer fail if the run stayed on .NET 10.
   test-net11:
     name: test-net11
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DOTNET_ROLL_FORWARD_TO_PRERELEASE: '1'
       EXPECTED_DOTNET_MAJOR: '11'
 
     steps:
