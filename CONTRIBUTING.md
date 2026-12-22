@@ -13,8 +13,8 @@ All contributors and maintainers are expected to follow the [Code of Conduct](CO
 ## 🛠️ Development Setup
 
 ### Prerequisites
-- [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) or higher
-- Python 3.11+ (for PyArrow cross-engine test dataset generation via `scripts/generate_test_data.py`)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`.slnx` needs 9.0.200 or newer, and the scripts in `scripts/` need 10), plus the .NET 8 runtime the tests run on
+- Python 3.11+ with [`uv`](https://github.com/astral-sh/uv), which installs the pinned PyArrow for `uv run scripts/generate_test_data.py` (cross-engine test data)
 
 ### Clone
 ```bash

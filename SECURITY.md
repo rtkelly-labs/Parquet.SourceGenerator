@@ -12,7 +12,8 @@ privately rather than opening a public issue.
 
 ### How to Report
 - Use [GitHub Private Vulnerability Reporting](https://github.com/rtkelly-labs/Parquet.SourceGenerator/security/advisories/new)
-  on this repository, or email the maintainer directly at <94ryan.kelly@gmail.com>.
+  on this repository. If that form is unavailable, use the contact in the
+  [organization security policy](https://github.com/rtkelly-labs/.github/blob/main/SECURITY.md).
 - Include steps to reproduce, sample C# code, or a minimal reproduction repository if possible.
 
 ### What to Expect

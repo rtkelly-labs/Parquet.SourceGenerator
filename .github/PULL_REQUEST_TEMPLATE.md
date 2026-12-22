@@ -6,8 +6,7 @@
 
 ## Linked Issues
 
-<!-- Link any relevant issues below (e.g. Closes #123, Fixes #456). -->
-- Resolves:
+<!-- "Closes #123" for an issue this PR finishes; "Part of #123" otherwise. -->
 
 ## Type of Change
 
@@ -32,7 +31,7 @@
 - [ ] All required CI checks pass (`build`, `pr-title`, `protected-paths`).
 - [ ] All unit tests pass (`dotnet test`).
 - [ ] Code is CSharpier-formatted (`dotnet csharpier format .`; no other formatter on C#).
-- [ ] Native AOT sample builds cleanly (`dotnet run --project samples/Parquet.SourceGenerator.SampleAot/Parquet.SourceGenerator.SampleAot.csproj`).
+- [ ] Native AOT publish passes, if generated code changed ([steps](https://github.com/rtkelly-labs/Parquet.SourceGenerator/blob/main/CONTRIBUTING.md#5-verify-native-aot-properly)).
 - [ ] Performance benchmarks run without allocation or execution speed regressions.
 - [ ] Documentation (`README.md` / `CHANGELOG.md`) updated if applicable.
 - [ ] **API change contract**: `git diff -- src/api/seams.txt '**/PublicAPI.Unshipped.txt'`
