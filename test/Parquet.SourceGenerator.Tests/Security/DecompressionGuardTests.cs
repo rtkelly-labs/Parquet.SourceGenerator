@@ -71,6 +71,24 @@ public sealed class DecompressionGuardTests
             Stop
         );
 
+    internal static byte[] DictionaryPage(
+        int uncompressed,
+        int compressed,
+        int entries,
+        bool dataPageHeader = false
+    ) =>
+        Concat(
+            Short(1, 5, I32(2)),
+            Short(1, 5, I32(uncompressed)),
+            Short(1, 5, I32(compressed)),
+            dataPageHeader ? Short(2, 12, Stop) : [],
+            Short(dataPageHeader ? 2 : 4, 12, DictionaryPageHeaderStruct(entries)),
+            Stop
+        );
+
+    private static byte[] DictionaryPageHeaderStruct(int entries) =>
+        Concat(Short(1, 5, I32(entries)), Short(1, 5, I32(0)), Stop);
+
     /// <summary>Lays a header out at <see cref="HeaderOffset"/>, followed by its payload and a tail.</summary>
     private static MemoryStream FileWith(byte[] header, int payloadBytes)
     {
@@ -81,12 +99,18 @@ public sealed class DecompressionGuardTests
         return new MemoryStream(bytes.ToArray(), writable: false);
     }
 
-    private static void SeekToHeader(string flavour, byte[] header, int payloadBytes = 8)
+    private static void SeekToHeader(
+        string flavour,
+        byte[] header,
+        int payloadBytes = 8,
+        int maxDictionaryEntries = int.MaxValue
+    )
     {
         using MemoryStream inner = FileWith(header, payloadBytes);
         using DecompressionGuardHarness.Guard guard = DecompressionGuardHarness.Create(
             flavour,
-            inner
+            inner,
+            maxDictionaryEntries: maxDictionaryEntries
         );
         guard.Activate();
         guard.Stream.Seek(HeaderOffset, SeekOrigin.Begin);
@@ -110,6 +134,37 @@ public sealed class DecompressionGuardTests
             flavour,
             Canonical(Oversize, compressed: 100_000),
             "exceeding maximum allowed"
+        );
+
+    [Theory]
+    [MemberData(nameof(Flavours))]
+    public void DictionaryEntryCountIsBounded(string flavour)
+    {
+        Should.NotThrow(() =>
+            SeekToHeader(flavour, DictionaryPage(64, 8, entries: 3), maxDictionaryEntries: 3)
+        );
+        foreach (int entries in new[] { 4, -1 })
+        {
+            Should
+                .Throw<InvalidDataException>(() =>
+                    SeekToHeader(flavour, DictionaryPage(64, 8, entries), maxDictionaryEntries: 3)
+                )
+                .Message.ShouldContain($"entry count {entries} is invalid or exceeds");
+        }
+    }
+
+    /// <summary>Parquet.Net keeps the last of a repeated struct, so an innocent one could mask it.</summary>
+    [Theory]
+    [MemberData(nameof(Flavours))]
+    public void RepeatedDictionaryPageHeaderIsRejected(string flavour) =>
+        ShouldRejectHeader(
+            flavour,
+            Concat(
+                DictionaryPage(64, 8, entries: 1)[..^1],
+                Long(7, 12, DictionaryPageHeaderStruct(Oversize)),
+                Stop
+            ),
+            "repeats field 1"
         );
 
     [Theory]

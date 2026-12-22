@@ -183,7 +183,6 @@ internal static class CodeEmitter
         SchemaComponent.EmitValidatePhysicalType(builder, invariantPath: true);
         builder.AppendLine();
         SchemaComponent.EmitValidateColumnChunkBounds(builder);
-        DictionaryPageComponent.EmitHelpers(builder);
     }
 
     // ──────────────────────────────────────────────────────────
@@ -588,9 +587,6 @@ internal static class CodeEmitter
     )
     {
         string missingArg = SupportsMissingColumn(col) ? $", missing_{col.Slot}" : "";
-        builder.AppendLine(
-            $"{indent}ValidateDictionaryEntryLimit(groupReader, stream, {fieldAccess}, \"{col.Leaf.Name}\", options{missingArg});"
-        );
         if (!col.IsListLeaf)
         {
             // Entries equal rowCount for every column that is not repeated. A footer declaring more rows

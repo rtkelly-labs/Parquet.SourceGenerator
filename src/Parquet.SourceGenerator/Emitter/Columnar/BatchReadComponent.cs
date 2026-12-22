@@ -133,9 +133,6 @@ internal static class BatchReadComponent
         {
             case ColumnarBatchComponent.LaneKind.Packed:
                 builder.AppendLine(
-                    $"{indent}ValidateDictionaryEntryLimit(groupReader, stream, field_{slot}, \"{col.Leaf.Name}\", options, missing_{slot});"
-                );
-                builder.AppendLine(
                     $"{indent}ValidateChunkValueCount(groupReader, field_{slot}, rowCount, \"{col.Leaf.Name}\", missing_{slot});"
                 );
                 builder.AppendLine(

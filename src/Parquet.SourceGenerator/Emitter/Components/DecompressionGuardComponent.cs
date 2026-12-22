@@ -12,7 +12,7 @@ internal static class DecompressionGuardComponent
     public static void Emit(StringBuilder builder)
     {
         builder.AppendLine(
-            "    private static global::Parquet.SourceGenerator.ParquetDecompressionGuardStream CreateGuardedReadStream(global::System.IO.Stream stream, global::Parquet.SourceGenerator.ParquetSerializerOptions options) => new(stream, options.MaxDecompressedPageSize, options.MaxDecompressionExpansionRatio, options.MaxRowGroupCount);"
+            "    private static global::Parquet.SourceGenerator.ParquetDecompressionGuardStream CreateGuardedReadStream(global::System.IO.Stream stream, global::Parquet.SourceGenerator.ParquetSerializerOptions options) => new(stream, options.MaxDecompressedPageSize, options.MaxDecompressionExpansionRatio, options.MaxRowGroupCount, options.MaxDictionaryEntries);"
         );
     }
 }

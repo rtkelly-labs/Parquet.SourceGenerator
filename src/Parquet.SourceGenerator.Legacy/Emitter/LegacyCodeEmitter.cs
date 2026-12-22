@@ -171,7 +171,6 @@ internal static class LegacyCodeEmitter
         SchemaComponent.EmitValidatePhysicalType(builder);
         builder.AppendLine();
         SchemaComponent.EmitValidateColumnChunkBounds(builder);
-        DictionaryPageComponent.EmitHelpers(builder);
     }
 
     private static void EmitValidateReader(StringBuilder builder, TargetClassModel model)
@@ -213,39 +212,6 @@ internal static class LegacyCodeEmitter
                 $"        ValidatePhysicalType(reader, fileFieldsForTypeValidation, _field_{i});"
             );
         }
-        builder.AppendLine("    }");
-        builder.AppendLine();
-        builder.AppendLine("    private static void ValidateDictionaryEntries(");
-        builder.AppendLine("        global::Parquet.ParquetRowGroupReader groupReader,");
-        builder.AppendLine("        global::System.IO.Stream stream,");
-        builder.AppendLine("        global::Parquet.Schema.DataField field,");
-        builder.AppendLine(
-            "        global::Parquet.SourceGenerator.ParquetSerializerOptions options)"
-        );
-        builder.AppendLine("    {");
-        builder.AppendLine("        var metadata = groupReader.GetMetadata(field).MetaData;");
-        builder.AppendLine("        bool dictionaryEncoded = false;");
-        builder.AppendLine("        foreach (var encoding in metadata.Encodings)");
-        builder.AppendLine("        {");
-        builder.AppendLine(
-            "            if (encoding == global::Parquet.Meta.Encoding.PLAIN_DICTIONARY || encoding == global::Parquet.Meta.Encoding.RLE_DICTIONARY)"
-        );
-        builder.AppendLine("            {");
-        builder.AppendLine("                dictionaryEncoded = true;");
-        builder.AppendLine("                break;");
-        builder.AppendLine("            }");
-        builder.AppendLine("        }");
-        builder.AppendLine(
-            "        int? dictionaryEntries = dictionaryEncoded ? ReadDictionaryEntryCount(groupReader, stream, field) : null;"
-        );
-        builder.AppendLine(
-            "        if (dictionaryEntries.HasValue && dictionaryEntries.Value > options.MaxDictionaryEntries)"
-        );
-        builder.AppendLine("        {");
-        builder.AppendLine(
-            "            throw new global::System.IO.InvalidDataException($\"Dictionary column '{field.Name}' entry count {dictionaryEntries.Value} exceeds maximum allowed {options.MaxDictionaryEntries}.\");"
-        );
-        builder.AppendLine("        }");
         builder.AppendLine("    }");
         builder.AppendLine();
         builder.AppendLine("    private static void ValidateStringLengths(");
@@ -857,17 +823,11 @@ internal static class LegacyCodeEmitter
                 builder.AppendLine(
                     $"                    if (!missing_{i}) ValidateColumnValueCount(rgReader, field_{i}, options, ref allocatedBytes, {AllocationBudgetComponent.FlatBytesPerValue(prop)});"
                 );
-                builder.AppendLine(
-                    $"                    if (!missing_{i}) ValidateDictionaryEntries(rgReader, stream, field_{i}, options);"
-                );
             }
             else
             {
                 builder.AppendLine(
                     $"                    ValidateColumnValueCount(rgReader, field_{i}, options, ref allocatedBytes, {AllocationBudgetComponent.FlatBytesPerValue(prop)});"
-                );
-                builder.AppendLine(
-                    $"                    ValidateDictionaryEntries(rgReader, stream, field_{i}, options);"
                 );
             }
             if (prop.IsNullable)

@@ -99,8 +99,6 @@ internal static class ColumnHelpersComponent
             return;
 
         builder.AppendLine();
-        EmitValidateDictionaryEntryLimit(builder);
-        builder.AppendLine();
         EmitValidateChunkValueCount(builder);
 
         if (AnyNullable(columns, NullableReadShape.Struct))
@@ -302,32 +300,6 @@ internal static class ColumnHelpersComponent
             "        if (numValues != rowCount)",
             "        {",
             "            throw new global::System.IO.InvalidDataException($\"Column '{columnName}' holds {numValues} values but its row group declares {rowCount} rows.\");",
-            "        }",
-            "    }"
-        );
-
-    // Every chunk's first page header is read, whatever the footer's encodings list says: Parquet.Net
-    // decodes a dictionary page wherever a chunk starts with one, Parquet.Net 4.25 never declares the
-    // encoding, and a hostile file can leave it out. One header per chunk, never per row.
-    private static void EmitValidateDictionaryEntryLimit(StringBuilder builder) =>
-        AppendLines(
-            builder,
-            "    private static void ValidateDictionaryEntryLimit(",
-            "        global::Parquet.ParquetRowGroupReader groupReader,",
-            "        global::System.IO.Stream stream,",
-            "        global::Parquet.Schema.DataField field,",
-            "        string columnName,",
-            "        global::Parquet.SourceGenerator.ParquetSerializerOptions options,",
-            "        bool missing = false)",
-            "    {",
-            "        if (missing)",
-            "        {",
-            "            return;",
-            "        }",
-            "        int? dictionaryEntries = ReadDictionaryEntryCount(groupReader, stream, field);",
-            "        if (dictionaryEntries.HasValue && dictionaryEntries.Value > options.MaxDictionaryEntries)",
-            "        {",
-            "            throw new global::System.IO.InvalidDataException($\"Dictionary column '{columnName}' entry count {dictionaryEntries.Value} exceeds maximum allowed {options.MaxDictionaryEntries}.\");",
             "        }",
             "    }"
         );

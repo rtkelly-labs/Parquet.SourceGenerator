@@ -6,7 +6,6 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Parquet;
@@ -43,9 +42,8 @@ namespace Parquet.SourceGenerator.Tests.Security;
 /// options; their negative control is the untampered fixture reading on every route.
 /// </para>
 /// <para>
-/// <see cref="ParquetSerializerOptions.MaxDictionaryEntries"/> also runs over every route on footers
-/// that hide the dictionary page from the encodings list (<see cref="HiddenDictionaries"/>), with
-/// the same relaxed-limit negative control.
+/// <see cref="ParquetSerializerOptions.MaxDictionaryEntries"/> also runs on files that disguise
+/// their dictionary page (<see cref="HiddenDictionaries"/>).
 /// </para>
 /// <para>
 /// Modern backend only. The legacy backend's hostile matrix belongs to #597.
@@ -199,7 +197,7 @@ public sealed class HostileReadPathTests
         new(
             nameof(ParquetSerializerOptions.MaxDictionaryEntries),
             _ => 1,
-            @"Dictionary column '[^']+' entry count \d+ exceeds maximum allowed {0}\.",
+            @"dictionary page at offset \d+ entry count \d+ is invalid or exceeds maximum allowed {0}\.",
             "the entries a dictionary page declares"
         ),
         new(
@@ -274,8 +272,7 @@ public sealed class HostileReadPathTests
             "outside the file data bounds"
         ),
         new(
-            // Parquet.Net skips a zero offset and would start at the dictionary page; the bounds
-            // check rejects the chunk before the dictionary-entry lookup runs.
+            // Parquet.Net skips a zero offset and would start at the dictionary page.
             "data-offset-zero",
             (m, _) =>
             {
@@ -684,69 +681,100 @@ public sealed class HostileReadPathTests
         outcome.Exception.ShouldBeOfType<NotSupportedException>($"{shapeName} x {routeId}");
     }
 
-    // ---------------------------------------------------------------- undeclared dictionaries
+    // ---------------------------------------------------------------- hidden dictionaries
 
     /// <summary>
-    /// A footer that hides a chunk's dictionary page while the page itself stays in the file. The
-    /// guard used to run only for a chunk whose <c>ColumnMetaData.encodings</c> listed a dictionary
-    /// encoding, but Parquet.Net reads a dictionary page wherever a chunk's first page is one,
-    /// whatever the footer declares. Parquet.Net 4.25 never records the encoding, and a hostile file
-    /// can simply leave it out. Neither Parquet.Net 4.25 nor 6 records a dictionary page offset (the
-    /// chunk starts at its data page offset, which is the dictionary page), and Parquet.Net locates
-    /// the chunk from the page offsets alone, ignoring the deprecated <c>file_offset</c>.
+    /// A file with one dictionary page, in its only row group's first chunk, disguised in a way
+    /// Parquet.Net still decodes. Every route reaches the guard (<see cref="Cells"/>); these pin what
+    /// it finds there, so the limit cannot be switched off from inside the file.
     /// </summary>
-    private sealed record HiddenDictionary(string Name, Action<Parquet.Meta.ColumnChunk> Hide);
+    private sealed record HiddenDictionary(string Name, Func<byte[], Task<byte[]>> Hide);
+
+    private static readonly Shape DictionaryShape = new(
+        "dictionary",
+        typeof(DictionaryEncodedRecord),
+        () =>
+            WriteAsync(ms =>
+                Enumerable
+                    .Range(0, TotalRows)
+                    .Select(i => new DictionaryEncodedRecord { Category = Payload(i), Value = i })
+                    .ToList()
+                    .WriteParquetAsync(ms)
+            ),
+        SchemaDepth: 1
+    );
 
     private static readonly HiddenDictionary[] HiddenDictionaries =
     [
-        new("encoding-undeclared", chunk => StripDictionaryEncodings(chunk.MetaData!)),
         new(
-            "file-offset-at-chunk-end",
-            chunk =>
-            {
-                StripDictionaryEncodings(chunk.MetaData!);
-                // Where parquet-mr and Arrow put it (the spec calls it the offset of the column
-                // metadata): past the chunk, not at its first page.
-                chunk.FileOffset =
-                    chunk.MetaData!.DataPageOffset + chunk.MetaData.TotalCompressedSize;
-            }
+            // Parquet.Net 4.25 never declares the encoding, and writers disagree on file_offset.
+            "footer-does-not-declare-it",
+            file =>
+                HostileParquetTests.RewriteColumnMetadataAsync(
+                    file,
+                    (metadata, _) =>
+                    {
+                        Parquet.Meta.ColumnChunk chunk = metadata.RowGroups[0].Columns[0];
+                        Parquet.Meta.ColumnMetaData column = chunk.MetaData!;
+                        column.Encodings.RemoveAll(IsDictionaryEncoding).ShouldBeGreaterThan(0);
+                        column.DictionaryPageOffset = null;
+                        chunk.FileOffset = column.DataPageOffset + column.TotalCompressedSize;
+                    }
+                )
+        ),
+        new(
+            "unrelated-struct-ahead-of-it-in-the-header",
+            file =>
+                PageHeaderSplicer.ReplaceFirstPageHeaderAsync(
+                    file,
+                    header => DictionaryPageHeader(header, dataPageHeader: true)
+                )
+        ),
+        new(
+            "empty-data-page-ahead-of-it-in-the-chunk",
+            file =>
+                PageHeaderSplicer.ReplaceFirstPageHeaderAsync(
+                    file,
+                    header =>
+                        [
+                            .. DecompressionGuardTests.Canonical(uncompressed: 0, compressed: 1),
+                            0, // an empty Snappy block
+                            .. DictionaryPageHeader(header, dataPageHeader: false),
+                        ]
+                )
         ),
     ];
-
-    private static void StripDictionaryEncodings(Parquet.Meta.ColumnMetaData column) =>
-        column.Encodings.RemoveAll(IsDictionaryEncoding);
 
     private static bool IsDictionaryEncoding(Parquet.Meta.Encoding encoding) =>
         encoding is Parquet.Meta.Encoding.RLE_DICTIONARY or Parquet.Meta.Encoding.PLAIN_DICTIONARY;
 
-    private static async Task<byte[]> HideDictionariesAsync(Shape shape, HiddenDictionary hidden) =>
-        await HostileParquetTests.RewriteColumnMetadataAsync(
-            await shape.BytesAsync(),
-            (metadata, _) =>
-            {
-                foreach (Parquet.Meta.RowGroup group in metadata.RowGroups)
-                foreach (Parquet.Meta.ColumnChunk chunk in group.Columns)
-                {
-                    hidden.Hide(chunk);
-                }
-            }
+    /// <summary>
+    /// The page's own header again, optionally with an empty <c>data_page_header</c> struct (field 5)
+    /// before its <c>dictionary_page_header</c> (field 7).
+    /// </summary>
+    private static byte[] DictionaryPageHeader(Parquet.Meta.PageHeader header, bool dataPageHeader)
+    {
+        header.Type.ShouldBe(Parquet.Meta.PageType.DICTIONARY_PAGE);
+        return DecompressionGuardTests.DictionaryPage(
+            header.UncompressedPageSize,
+            header.CompressedPageSize,
+            header.DictionaryPageHeader!.NumValues,
+            dataPageHeader
         );
+    }
 
-    private static HiddenDictionary HiddenDictionaryNamed(string name) =>
-        HiddenDictionaries.Single(h => h.Name == name);
-
-    public static TheoryData<string, string, string> HiddenDictionaryCells
+    public static TheoryData<string, string> HiddenDictionaryCells
     {
         get
         {
-            var data = new TheoryData<string, string, string>();
+            var data = new TheoryData<string, string>();
             foreach (HiddenDictionary hidden in HiddenDictionaries)
-            foreach (Shape shape in Shapes)
             foreach (
-                Route route in RoutesOf(SurfaceOf(shape.Model)).Where(r => !r.IsRejectedByDesign)
+                Route route in RoutesOf(SurfaceOf(DictionaryShape.Model))
+                    .Where(r => !r.IsRejectedByDesign)
             )
             {
-                data.Add(hidden.Name, shape.Name, route.Id);
+                data.Add(hidden.Name, route.Id);
             }
 
             return data;
@@ -754,181 +782,46 @@ public sealed class HostileReadPathTests
     }
 
     /// <summary>
-    /// <see cref="ParquetSerializerOptions.MaxDictionaryEntries"/> is enforced from the dictionary
-    /// page header itself, so a footer that does not declare the dictionary cannot switch it off.
+    /// The limit rejects the disguised file, and the same file with the limit relaxed reads every row:
+    /// Parquet.Net does decode the dictionary, so an unbounded one would have been read.
     /// </summary>
     [Theory]
     [MemberData(nameof(HiddenDictionaryCells))]
-    public async Task DictionaryLimitIsEnforcedWhenTheFooterHidesTheDictionary(
+    public async Task DictionaryLimitIsEnforcedOnAHiddenDictionary(
         string hiddenName,
-        string shapeName,
         string routeId
     )
     {
         Limit limit = LimitNamed(nameof(ParquetSerializerOptions.MaxDictionaryEntries));
-        Shape shape = ShapeNamed(shapeName);
-        long tight = limit.Tight(shape);
-        byte[] hostile = await HideDictionariesAsync(shape, HiddenDictionaryNamed(hiddenName));
+        long tight = limit.Tight(DictionaryShape);
+        byte[] hostile = await HiddenDictionaries
+            .Single(h => h.Name == hiddenName)
+            .Hide(await DictionaryShape.BytesAsync());
+        string cell = $"{limit.Name} x {hiddenName} x {routeId}";
+
+        Outcome relaxed = await RunAsync(
+            DictionaryShape,
+            Route.Parse(routeId),
+            OptionsWith(limit.Name, Relaxed(limit.Name)),
+            hostile
+        );
+        AssertBounded(cell, relaxed);
+        relaxed.Exception.ShouldBeNull($"{cell}: the disguised file is not otherwise readable.");
+        relaxed.Rows.ShouldBe(TotalRows, $"{cell}: rows read");
 
         Outcome outcome = await RunAsync(
-            shape,
+            DictionaryShape,
             Route.Parse(routeId),
             OptionsWith(limit.Name, tight),
             hostile
         );
-        string cell = $"{limit.Name} x {hiddenName} x {shapeName} x {routeId}";
         AssertBounded(cell, outcome);
-        outcome.Exception.ShouldNotBeNull(
-            $"{cell}: the read succeeded with {limit.Name} = {tight}; a dictionary the footer does not declare is not bounded on this route."
-        );
         outcome
-            .Exception.GetType()
-            .ShouldBe(
-                typeof(InvalidDataException),
-                $"{cell}: expected the documented InvalidDataException, got {outcome.Exception}"
+            .Exception.ShouldBeOfType<InvalidDataException>(cell)
+            .Message.ShouldMatch(
+                string.Format(CultureInfo.InvariantCulture, limit.Message, tight),
+                cell
             );
-        outcome.Exception.Message.ShouldMatch(
-            string.Format(CultureInfo.InvariantCulture, limit.Message, tight),
-            $"{cell}: rejected, but not by the {limit.Name} guard."
-        );
-
-        // The guard must name a column whose chunk really starts with a dictionary page, not one
-        // whose header lookup strayed into a neighbouring chunk's dictionary.
-        string column = Regex
-            .Match(outcome.Exception.Message, "Dictionary column '([^']+)'")
-            .Groups[1]
-            .Value;
-        (await DictionaryColumnsOfAsync(hostile)).ShouldContain(
-            column,
-            $"{cell}: {outcome.Exception.Message}"
-        );
-    }
-
-    /// <summary>
-    /// The leaf names of the chunks whose first page is a dictionary page. The guard names the
-    /// member, whose case can differ from the column's (<c>Payload</c>, <c>payload</c>).
-    /// </summary>
-    private static async Task<HashSet<string>> DictionaryColumnsOfAsync(byte[] file)
-    {
-        using var stream = new MemoryStream(file, writable: false);
-        await using ParquetReader reader = await ParquetReader.CreateAsync(stream);
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (Parquet.Meta.RowGroup group in reader.Metadata!.RowGroups)
-        foreach (Parquet.Meta.ColumnChunk chunk in group.Columns)
-        {
-            Parquet.Meta.ColumnMetaData column = chunk.MetaData!;
-            if (
-                ReadPageHeader(file, column.DataPageOffset).Type
-                == Parquet.Meta.PageType.DICTIONARY_PAGE
-            )
-            {
-                names.Add(column.PathInSchema[^1]);
-            }
-        }
-
-        return names;
-    }
-
-    /// <summary>
-    /// The negative control: the same rewritten file and route with the limit relaxed reads every
-    /// row, so the footer rewrite left a readable file and the rejection above was the guard's.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(HiddenDictionaryCells))]
-    public async Task RelaxingTheDictionaryLimitAdmitsTheHiddenDictionaryFile(
-        string hiddenName,
-        string shapeName,
-        string routeId
-    )
-    {
-        string limit = nameof(ParquetSerializerOptions.MaxDictionaryEntries);
-        Shape shape = ShapeNamed(shapeName);
-        byte[] hostile = await HideDictionariesAsync(shape, HiddenDictionaryNamed(hiddenName));
-
-        Outcome outcome = await RunAsync(
-            shape,
-            Route.Parse(routeId),
-            OptionsWith(limit, Relaxed(limit)),
-            hostile
-        );
-        string cell = $"{limit} relaxed x {hiddenName} x {shapeName} x {routeId}";
-        AssertBounded(cell, outcome);
-        outcome.Exception.ShouldBeNull($"{cell}: the rewritten fixture is not otherwise readable.");
-        outcome.Rows.ShouldBe(TotalRows, $"{cell}: rows read");
-    }
-
-    /// <summary>
-    /// The rewritten fixtures really hide the dictionary: no chunk declares a dictionary encoding or
-    /// a dictionary page offset, yet every row group still has a chunk whose first page, where
-    /// Parquet.Net starts reading, is a dictionary page with more entries than the tight limit.
-    /// </summary>
-    [Theory]
-    [InlineData("encoding-undeclared", "flat")]
-    [InlineData("encoding-undeclared", "list")]
-    [InlineData("encoding-undeclared", "struct")]
-    [InlineData("file-offset-at-chunk-end", "flat")]
-    [InlineData("file-offset-at-chunk-end", "list")]
-    [InlineData("file-offset-at-chunk-end", "struct")]
-    public async Task HiddenDictionaryFixtureHidesADictionaryPage(
-        string hiddenName,
-        string shapeName
-    )
-    {
-        Shape shape = ShapeNamed(shapeName);
-        byte[] hostile = await HideDictionariesAsync(shape, HiddenDictionaryNamed(hiddenName));
-        using var stream = new MemoryStream(hostile, writable: false);
-        await using ParquetReader reader = await ParquetReader.CreateAsync(stream);
-        long tight = LimitNamed(nameof(ParquetSerializerOptions.MaxDictionaryEntries)).Tight(shape);
-
-        reader.Metadata!.RowGroups.Count.ShouldBe(RowGroups);
-        foreach (Parquet.Meta.RowGroup group in reader.Metadata.RowGroups)
-        {
-            int dictionaryChunks = 0;
-            foreach (Parquet.Meta.ColumnChunk chunk in group.Columns)
-            {
-                Parquet.Meta.ColumnMetaData column = chunk.MetaData!;
-                column.Encodings.ShouldNotContain(e => IsDictionaryEncoding(e));
-                column.DictionaryPageOffset.ShouldBeNull();
-                if (hiddenName == "file-offset-at-chunk-end")
-                {
-                    chunk.FileOffset.ShouldNotBe(column.DataPageOffset);
-                }
-
-                Parquet.Meta.PageHeader first = ReadPageHeader(hostile, column.DataPageOffset);
-                if (first.Type == Parquet.Meta.PageType.DICTIONARY_PAGE)
-                {
-                    first.DictionaryPageHeader!.NumValues.ShouldBeGreaterThan((int)tight);
-                    dictionaryChunks++;
-                }
-            }
-
-            dictionaryChunks.ShouldBeGreaterThan(0, $"{hiddenName} x {shapeName}");
-        }
-    }
-
-    /// <summary>Parquet.Net's own page-header parser, which is internal.</summary>
-    private static Parquet.Meta.PageHeader ReadPageHeader(byte[] file, long offset)
-    {
-        using var stream = new MemoryStream(file, writable: false) { Position = offset };
-        Type protocol = typeof(ParquetReader).Assembly.GetType(
-            "Parquet.Meta.Proto.ThriftCompactProtocolReader",
-            throwOnError: true
-        )!;
-        object reader = Activator.CreateInstance(
-            protocol,
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-            binder: null,
-            args: [stream],
-            culture: CultureInfo.InvariantCulture
-        )!;
-        return (Parquet.Meta.PageHeader)Invoke(
-            typeof(Parquet.Meta.PageHeader).GetMethod(
-                "Read",
-                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic
-            )!,
-            null,
-            reader
-        );
     }
 
     // ---------------------------------------------------------------- completeness ("examined N")
@@ -1065,15 +958,7 @@ public sealed class HostileReadPathTests
             group.RowCount.ShouldBe(RowsPerGroup);
             reader
                 .Schema.GetDataFields()
-                .Count(f =>
-                    group
-                        .GetMetadata(f)!
-                        .MetaData!.Encodings.Exists(e =>
-                            e
-                                is Parquet.Meta.Encoding.RLE_DICTIONARY
-                                    or Parquet.Meta.Encoding.PLAIN_DICTIONARY
-                        )
-                )
+                .Count(f => group.GetMetadata(f)!.MetaData!.Encodings.Exists(IsDictionaryEncoding))
                 .ShouldBeGreaterThan(0, $"{shapeName} row group {r} has no dictionary page.");
         }
     }
@@ -1094,7 +979,7 @@ public sealed class HostileReadPathTests
         RouteCells.Count.ShouldBe(supported);
         Cells.Count.ShouldBe(Limits.Length * supported);
         CorruptionCells.Count.ShouldBe(Corruptions.Length * supported);
-        HiddenDictionaryCells.Count.ShouldBe(HiddenDictionaries.Length * supported);
+        HiddenDictionaryCells.Count.ShouldBe(HiddenDictionaries.Length * 11);
         RejectedRoutes.Count.ShouldBe(rejected);
         rejected.ShouldBeGreaterThan(0);
     }

@@ -66,6 +66,7 @@ internal static class DecompressionGuardHarness
         int maxPageSize = 67_108_864,
         int maxExpansionRatio = 1000,
         int maxRowGroupCount = int.MaxValue,
+        int maxDictionaryEntries = int.MaxValue,
         bool ownsInner = false
     )
     {
@@ -75,7 +76,14 @@ internal static class DecompressionGuardHarness
                 type,
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
                 binder: null,
-                args: new object[] { inner, maxPageSize, maxExpansionRatio, maxRowGroupCount },
+                args: new object[]
+                {
+                    inner,
+                    maxPageSize,
+                    maxExpansionRatio,
+                    maxRowGroupCount,
+                    maxDictionaryEntries,
+                },
                 culture: null
             )!;
         MethodInfo activate = type.GetMethod(

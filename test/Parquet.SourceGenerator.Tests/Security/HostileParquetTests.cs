@@ -280,8 +280,8 @@ public class HostileParquetTests
         var listException = await Should.ThrowAsync<InvalidDataException>(() =>
             DictionaryEncodedRecordParquet.From(ms).WithOptions(hostileOptions).ToArrayAsync()
         );
-        listException.Message.ShouldBe(
-            "Dictionary column 'Category' entry count 2 exceeds maximum allowed 1."
+        listException.Message.ShouldMatch(
+            @"^Parquet dictionary page at offset \d+ entry count 2 is invalid or exceeds maximum allowed 1\.$"
         );
 
         var arrayException = await Should.ThrowAsync<InvalidDataException>(() =>

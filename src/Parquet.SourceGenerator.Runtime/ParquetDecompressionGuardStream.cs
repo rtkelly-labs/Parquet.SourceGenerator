@@ -18,6 +18,7 @@ public sealed class ParquetDecompressionGuardStream : Stream
     private readonly int _maxPageSize;
     private readonly int _maxExpansionRatio;
     private readonly int _maxRowGroupCount;
+    private readonly int _maxDictionaryEntries;
     private bool _active;
 
     // The page last validated: its header start (inclusive) to the end of its payload
@@ -34,7 +35,7 @@ public sealed class ParquetDecompressionGuardStream : Stream
     /// <param name="maxPageSize">Maximum allowed uncompressed page size in bytes.</param>
     /// <param name="maxExpansionRatio">Maximum allowed decompression expansion ratio.</param>
     public ParquetDecompressionGuardStream(Stream inner, int maxPageSize, int maxExpansionRatio)
-        : this(inner, maxPageSize, maxExpansionRatio, int.MaxValue) { }
+        : this(inner, maxPageSize, maxExpansionRatio, int.MaxValue, int.MaxValue) { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ParquetDecompressionGuardStream"/> class.
@@ -43,17 +44,20 @@ public sealed class ParquetDecompressionGuardStream : Stream
     /// <param name="maxPageSize">Maximum allowed uncompressed page size in bytes.</param>
     /// <param name="maxExpansionRatio">Maximum allowed decompression expansion ratio.</param>
     /// <param name="maxRowGroupCount">Maximum allowed row groups in the file metadata footer.</param>
+    /// <param name="maxDictionaryEntries">Maximum allowed entries in one dictionary page.</param>
     public ParquetDecompressionGuardStream(
         Stream inner,
         int maxPageSize,
         int maxExpansionRatio,
-        int maxRowGroupCount
+        int maxRowGroupCount,
+        int maxDictionaryEntries
     )
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _maxPageSize = maxPageSize;
         _maxExpansionRatio = maxExpansionRatio;
         _maxRowGroupCount = maxRowGroupCount;
+        _maxDictionaryEntries = maxDictionaryEntries;
     }
 
     /// <summary>
@@ -335,6 +339,13 @@ public sealed class ParquetDecompressionGuardStream : Stream
                     $"Parquet page at offset {offset} expands from {compressedSize} to {uncompressedSize} bytes, exceeding maximum expansion ratio {_maxExpansionRatio}."
                 );
             }
+            // Parquet.Net allocates the dictionary from this count wherever in a chunk it meets one.
+            if (reader.DictionaryEntries < 0 || reader.DictionaryEntries > _maxDictionaryEntries)
+            {
+                throw new InvalidDataException(
+                    $"Parquet dictionary page at offset {offset} entry count {reader.DictionaryEntries} is invalid or exceeds maximum allowed {_maxDictionaryEntries}."
+                );
+            }
             if (compressedSize > length - payloadStart)
             {
                 throw new InvalidDataException(
@@ -383,11 +394,12 @@ public sealed class ParquetDecompressionGuardStream : Stream
         public int PageType { get; private set; }
         public int UncompressedSize { get; private set; }
         public int CompressedSize { get; private set; }
+        public int DictionaryEntries { get; private set; }
 
         public void Read()
         {
             ReadStruct(0);
-            if (_seen != 7)
+            if ((_seen & 7) != 7)
             {
                 throw Malformed("is missing the page type or one of its sizes");
             }
@@ -452,17 +464,22 @@ public sealed class ParquetDecompressionGuardStream : Stream
 
         private void RecordInt32(int kind, int id, int value)
         {
-            if (kind != 0 || id > 3)
+            bool isDictionaryEntries = kind == 7 && id == 1;
+            if (!isDictionaryEntries && (kind != 0 || id > 3))
             {
                 return;
             }
-            int bit = 1 << (id - 1);
+            int bit = isDictionaryEntries ? 8 : 1 << (id - 1);
             if ((_seen & bit) != 0)
             {
                 throw Malformed($"repeats field {id}");
             }
             _seen |= bit;
-            if (id == 1)
+            if (isDictionaryEntries)
+            {
+                DictionaryEntries = value;
+            }
+            else if (id == 1)
             {
                 PageType = value;
             }
