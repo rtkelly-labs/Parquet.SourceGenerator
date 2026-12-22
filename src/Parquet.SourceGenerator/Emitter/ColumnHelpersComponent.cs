@@ -99,8 +99,6 @@ internal static class ColumnHelpersComponent
             return;
 
         builder.AppendLine();
-        EmitValidateDictionaryEntryLimit(builder);
-        builder.AppendLine();
         EmitValidateChunkValueCount(builder);
 
         if (AnyNullable(columns, NullableReadShape.Struct))
@@ -302,39 +300,6 @@ internal static class ColumnHelpersComponent
             "        if (numValues != rowCount)",
             "        {",
             "            throw new global::System.IO.InvalidDataException($\"Column '{columnName}' holds {numValues} values but its row group declares {rowCount} rows.\");",
-            "        }",
-            "    }"
-        );
-
-    private static void EmitValidateDictionaryEntryLimit(StringBuilder builder) =>
-        AppendLines(
-            builder,
-            "    private static void ValidateDictionaryEntryLimit(",
-            "        global::Parquet.ParquetRowGroupReader groupReader,",
-            "        global::System.IO.Stream stream,",
-            "        global::Parquet.Schema.DataField field,",
-            "        string columnName,",
-            "        global::Parquet.SourceGenerator.ParquetSerializerOptions options,",
-            "        bool missing = false)",
-            "    {",
-            "        if (missing)",
-            "        {",
-            "            return;",
-            "        }",
-            "        var metadata = groupReader.GetMetadata(field).MetaData;",
-            "        bool dictionaryEncoded = false;",
-            "        foreach (var encoding in metadata.Encodings)",
-            "        {",
-            "            if (encoding == global::Parquet.Meta.Encoding.PLAIN_DICTIONARY || encoding == global::Parquet.Meta.Encoding.RLE_DICTIONARY)",
-            "            {",
-            "                dictionaryEncoded = true;",
-            "                break;",
-            "            }",
-            "        }",
-            "        int? dictionaryEntries = dictionaryEncoded ? ReadDictionaryEntryCount(groupReader, stream, field) : null;",
-            "        if (dictionaryEntries.HasValue && dictionaryEntries.Value > options.MaxDictionaryEntries)",
-            "        {",
-            "            throw new global::System.IO.InvalidDataException($\"Dictionary column '{columnName}' entry count {dictionaryEntries.Value} exceeds maximum allowed {options.MaxDictionaryEntries}.\");",
             "        }",
             "    }"
         );

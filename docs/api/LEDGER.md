@@ -16,6 +16,19 @@ The rule, the three surfaces and the author process are in
 
 <!-- Add new entries directly below this line, newest first. -->
 
+### 2026-12-22 — `ParquetDecompressionGuardStream` bounds dictionary entries (#607)
+
+- **Surface:** package
+- **Semver:** additive-minor
+- **Issue:** [#607](https://github.com/rtkelly-labs/Parquet.SourceGenerator/issues/607)
+- **Change:** The four-limit constructor added in #720 takes a fifth argument, `maxDictionaryEntries`.
+  The four-argument form was never in a published package.
+- **Rationale:** The guard already parses every page header Parquet.Net reads, so it sees a dictionary
+  page wherever a file puts one. The emitted lookup it replaces read one header per chunk with a second,
+  weaker parser, and both could be avoided by a crafted file.
+- **Alternatives considered:** Fixing the emitted parser and walking the chunk's pages from the footer's
+  offsets, rejected: it keeps two Thrift parsers and about 130 emitted lines per model.
+
 ### 2026-10-28 — `ParquetDecimalScale`: exact integer-backed decimals on .NET 11
 
 - **Surface:** package

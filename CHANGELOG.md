@@ -17,6 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   scale. Generated readers now restore those columns exactly through
   `ParquetDecimalScale` (a no-op before .NET 11); fixed-length decimals were already exact. The
   values keep the column's scale, as on earlier runtimes.
+- **`MaxDictionaryEntries` is enforced on every dictionary page** (#607). The generated reader looked
+  for a dictionary only where the footer declared one, and gave up on a page header it could not
+  parse, so a crafted file, and any file written by Parquet.Net 4.25, was read with no limit.
+  `ParquetDecompressionGuardStream` now checks the entry count in each page header before Parquet.Net
+  reads the page, in the modern and legacy readers. The `InvalidDataException` names the page offset
+  instead of the column.
 
 ## [0.1.0-alpha.1] - 2026-10-25
 

@@ -189,11 +189,7 @@ public class LegacyEmitterTests
             Prop("Description", "description", "string", LegacyModels::PropertyKind.Primitive, true)
         );
 
-        code.ShouldContain("ValidateDictionaryEntries(rgReader, stream, field_0, options);");
-        code.ShouldContain(
-            "if (!missing_1) ValidateDictionaryEntries(rgReader, stream, field_1, options);"
-        );
-        code.ShouldContain("ReadDictionaryEntryCount(groupReader, stream, field)");
+        code.ShouldContain("options.MaxRowGroupCount, options.MaxDictionaryEntries)");
         code.ShouldContain("ValidateStringLengths(data_0, field_0.Name, options);");
         code.ShouldContain("if (!missing_1) ValidateStringLengths(data_1, field_1.Name, options);");
         code.ShouldContain("options.MaxStringLengthBytes");
