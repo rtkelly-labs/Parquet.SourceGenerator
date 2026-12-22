@@ -115,6 +115,7 @@ or an "examined N items" assertion exists. Triggers: **PR** is `pull_request` (a
 | - CodeQL | none | no | **Not configured.** `gh api .../code-scanning/default-setup` returns `not-configured`; there is no CodeQL workflow. Earlier descriptions of this repository that list CodeQL are wrong. | | See R4. |
 | - Semgrep OSS | `semgrep.yml` | no | Advisory: `semgrep scan` is run without `--error`, SARIF is uploaded `if: always()`. Findings never fail the job. | PR, main | |
 | - DevSkim | `devskim.yml` | no | Advisory: SARIF upload, no failing step. | PR, main | |
+| - Markdown docs check | `docs-check.yml` calls the `docs.yml` workflow of rtkelly-labs/foundations at a pinned commit | no | Broken links and missing required files fail the job; word budgets only warn (`strict: false`). | PR, main | |
 | - Socket, DeepSource | GitHub apps | no | Report checks on the PR; neither is required. DeepSource analyses C#, Python and secrets. | PR | |
 | - CodeRabbit | GitHub app | indirect | Review threads block a merge through conversation resolution until resolved. | PR | |
 
